@@ -21,6 +21,8 @@ function _wmoWx(code){ return _WMO_WX[code] || {l:'天気不明('+code+')',le:'U
 function _wmoLabel(w){ return (window._lang==='en' && w.le) ? w.le : w.l; }
 function _sunDateStr(){ return sun.y+'-'+String(sun.mo).padStart(2,'0')+'-'+String(sun.d).padStart(2,'0'); }
 function _sunFcKey(){ return _sunDateStr()+'@'+sun.lat.toFixed(2)+','+sun.lng.toFixed(2); }
+// 2026-12-17 監査 V6: 外部（天気API）由来の文字列を HTML に入れる前にエスケープする。
+function _sunEsc(v){ return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function _sunFcShow(html, on){ const el=document.getElementById('sun-forecast'); if(!el) return; el.innerHTML=html; el.style.display=on?'block':'none'; }
 
 function _sunFcSyncButtons(){ document.querySelectorAll('#sun-panel .sun-wx-btn').forEach(b=>b.classList.toggle('on', b.dataset.wx===sun.weather)); }
@@ -169,7 +171,7 @@ window.fetchSunForecast = async function(){
       if(r.status===400 || /range|out of|date/i.test(reason)){
         _sunFcShow((window._lang==='en'?'⚠ This date is outside the forecast range (about 16 days ahead, a few months back).':'⚠ この日付の前後1週間が予報の対象範囲外です（天気予報は約16日先まで、過去は数か月前まで）。'), true);
       } else {
-        _sunFcShow((window._lang==='en'?'⚠ Could not get the forecast (HTTP ':'⚠ 予報の取得に失敗しました（HTTP ')+r.status+(reason?(window._lang==='en'?': ':'：')+reason:'')+(window._lang==='en'?').':'）。'), true);
+        _sunFcShow((window._lang==='en'?'⚠ Could not get the forecast (HTTP ':'⚠ 予報の取得に失敗しました（HTTP ')+r.status+(reason?(window._lang==='en'?': ':'：')+_sunEsc(reason):'')+(window._lang==='en'?').':'）。'), true);
       }
       sun._fc=null; return;
     }
@@ -184,7 +186,7 @@ window.fetchSunForecast = async function(){
     if(sun.active && typeof updateSunMode==='function') updateSunMode();  // 光を再計算
     _sunFcReadout();       // 参照表示（日照OFFでも表示）
   }catch(e){
-    _sunFcShow((window._lang==='en'?'⚠ Could not get the forecast (':'⚠ 予報の取得に失敗しました（')+((e&&e.message)||e)+(window._lang==='en'?'). Check your connection.':'）。接続環境をご確認ください。'), true);
+    _sunFcShow((window._lang==='en'?'⚠ Could not get the forecast (':'⚠ 予報の取得に失敗しました（')+_sunEsc((e&&e.message)||e)+(window._lang==='en'?'). Check your connection.':'）。接続環境をご確認ください。'), true);
     sun._fc=null;
   }finally{
     if(btn) btn.disabled=false;

@@ -20,6 +20,24 @@ function _applyMeshBasicToScene(root){
 }
 
 async function restoreProject(project, opts = {}) {
+  // 2026-12-16 セキュリティ: project.json の値は一覧・パネルの HTML 属性に入る。
+  // 外から来た ZIP で属性を抜けてスクリプトを動かされないよう、id は整数、色は #rrggbb、座標は数だけにする。
+  try{ if(project && Array.isArray(project.layers)){
+    const _hex=/^#[0-9a-f]{3,8}$/i, _num=v=>{ const n=+v; return Number.isFinite(n)?n:0; };
+    for(const e of project.layers){
+      if(!e || typeof e!=='object') continue;
+      if(typeof e.id!=='number' && !/^[\w-]{1,64}$/.test(String(e.id))) e.id=Math.floor(Math.random()*1e9);
+      if(e.parentId!=null && typeof e.parentId!=='number' && !/^[\w-]{1,64}$/.test(String(e.parentId))) e.parentId=null;
+      if(typeof e.type!=='string' || !/^[a-z_]{1,24}$/i.test(e.type)) e.type='folder';
+      for(const k of Object.keys(e)){ if(/colou?r$/i.test(k) && !(typeof e[k]==='string' && _hex.test(e[k]))) delete e[k]; }
+      // 2026-12-17 監査 V1/V2: 配列・オブジェクトの色、数値欄・ボーン名も属性に入るので型を固定する。
+      for(const k of ['pathOpacity','cubeOpacity','objOpacity','lightIntensity','lightDistance','figureHeight']){ if(k in e && e[k]!=null) e[k]=_num(e[k]); }
+      if('figureSelectedBone' in e && (typeof e.figureSelectedBone!=='string' || !/^[\w.-]{1,64}$/.test(e.figureSelectedBone))) delete e.figureSelectedBone;
+      if('upAxis' in e && e.upAxis!=='y' && e.upAxis!=='z') delete e.upAxis;
+      if('pivotSpace' in e && e.pivotSpace!=='world' && e.pivotSpace!=='local') delete e.pivotSpace;
+      for(const k of ['pos','rot','size','scale']){ const v=e[k]; if(v && typeof v==='object') e[k]={x:_num(v.x),y:_num(v.y),z:_num(v.z)}; }
+    }
+  } }catch(_){}
   if(window.localProject || window.onlineSceneEditor)opts={...opts,strict:true};
   const localRestoreTicket=window.localProject?.beginRestore?.();
   const onlineRestoreTicket=window.onlineSceneEditor?.beginRestore?.();
@@ -450,6 +468,8 @@ window._applySceneTextEn=function(){
   const start=()=>{ try{ applyI18n(); if(typeof _dzGuide==='function')_dzGuide(); }catch(_){} };
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
   const src=q.get('sceneTextEn'); if(!src) return;
+  // 2026-12-17 監査 V4: 自サイトの /api/scene-text-en/ だけ読む（他サイトの JSON で名前・写真を差し替えさせない）。
+  try{ const su=new URL(src,location.href); if(su.origin!==location.origin || !su.pathname.startsWith('/api/scene-text-en/')) return; }catch(_){ return; }
   fetch(src,{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{
     if(!j) return; window._sceneTextEn=j; window._applySceneTextEn();
   }).catch(()=>{});

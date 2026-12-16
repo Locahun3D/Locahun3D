@@ -19,7 +19,7 @@ if(/[?&]autoinit=1/.test(location.search)){
     // 収束待ちの上限（秒）。巨大な RAD ほどストリームに時間がかかる。
     const MAX_WAIT_S = Math.min(900, Math.max(30, parseInt(params.get('autoinitWaitSec')||'180', 10) || 180));
     const target = window.opener || (parent !== window ? parent : null);
-    const msg = (type, extra)=>{ try { if(target) target.postMessage(Object.assign({type}, extra||{}), '*'); } catch(_){} };
+    const msg = (type, extra)=>{ try { if(target) target.postMessage(Object.assign({type}, extra||{}), location.origin); } catch(_){} }; /* 2026-12-16: 同じオリジンの呼び出し元にだけ渡す（別サイトが開くとシーンの ZIP が漏れた） */
 
     const hasScene = ()=> (typeof layers!=='undefined' && layers.some(L=>L&&L.mesh&&L.type!=='camera'));
     const nSplat = ()=> typeof window.__nSplat==='function' ? window.__nSplat() : -1;

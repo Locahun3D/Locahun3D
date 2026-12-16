@@ -46,7 +46,7 @@ if(/[?&]capture=1/.test(location.search)){
     // (rel=noopener / COOP でトップレベル化)と parent===window になり、自分自身へ
     // 送って親が永久に応答待ちハングする。target=null として検出しアボートする。
     const target = window.opener || (parent !== window ? parent : null);
-    const msg = (type, extra)=>{ try { if(target) target.postMessage(Object.assign({type}, extra||{}), '*'); } catch(_){} };
+    const msg = (type, extra)=>{ try { if(target) target.postMessage(Object.assign({type}, extra||{}), location.origin); } catch(_){} }; /* 2026-12-16: 同じオリジンの呼び出し元にだけ渡す（別サイトが開くとシーンの ZIP が漏れた） */
     if(!target){ console.error('[capture] postMessage 送信先(opener/parent)が無いため中止'); return; }
 
     const hasScene = ()=> (typeof layers!=='undefined' && layers.some(L=>L&&L.mesh&&L.type!=='camera'));

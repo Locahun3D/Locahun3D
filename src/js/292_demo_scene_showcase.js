@@ -263,7 +263,7 @@ async function loadFromURL(url, displayName){
       // 同一オリジンの配信で開いたときは同じURLに ref=stream を付けるとサーバーが元のRADを返す。
       try{
         const given=new URLSearchParams(location.search).get('streamref');
-        if(given && (/^https:\/\//.test(given) || given.startsWith('/api/viewer-stream/'))) window.__l3dStreamRefUrl=given;
+        if(given && (given.startsWith('https://9ad06a76157fb2f40dfef1f4b7a14a93.r2.cloudflarestorage.com/') || (given.startsWith('/api/viewer-stream/') && !/(^|\/)\.\.?(\/|$)|%2e/i.test(given)))) window.__l3dStreamRefUrl=given; // 2026-12-17 監査 V4: 任意の https は受けない
         else if(url.startsWith('/api/viewer-stream/')) window.__l3dStreamRefUrl=url+(url.includes('?')?'&':'?')+'ref=stream';
         if(typeof DEMO_SCENE_URL!=='undefined' && url===DEMO_SCENE_URL) window.__l3dStreamRefUrl=DEMO_STREAM_URL;
       }catch(_){}
@@ -313,6 +313,15 @@ setTimeout(async ()=>{
   const dm = /[?&]demo=1/.test(location.search);
   if(m){
     let autoUrl = decodeURIComponent(m[1]);
+    // 2026-11-01 セキュリティ監査: 外部サイトの ZIP を読ませて、その中のプロジェクトで
+    // スクリプトを動かす攻撃の入口になるので、別オリジンの URL は読まない。
+    // 例外は自社 R2 の署名付き URL（/api/viewer-asset が発行し、ビューアーはそれを直接読む）。
+    // 2026-12-16: //evil や /\evil, タブ入りも別オリジンとして弾く（常に解決してから比べる）。
+    // file:// で開いた単体版（origin が null）では比べようがないので対象外。
+    if(location.protocol !== 'file:'){
+      try{ if(/[\\\u0000-\u001f\u007f]/.test(autoUrl) || (new URL(autoUrl, location.href).origin !== location.origin && new URL(autoUrl, location.href).origin !== 'https://9ad06a76157fb2f40dfef1f4b7a14a93.r2.cloudflarestorage.com')){ console.warn('[autoload] cross-origin URL ignored'); autoUrl = null; } }catch(_){ autoUrl = null; }
+    }
+    if(autoUrl){
     // Online SaaS only: stored asset URLs are the public R2-proxy path
     // (e.g. /api/r2/assets/splat/foo.zip). Under ?protected=1 the
     // authenticated same-origin stream lives at /api/viewer-stream/<r2key>,
@@ -324,13 +333,17 @@ setTimeout(async ()=>{
     if(typeof _protected !== 'undefined' && _protected &&
        !(/^https?:\/\//.test(autoUrl)) && !autoUrl.startsWith('blob:')){
       const r2key = autoUrl.replace(/^\/+/, '').replace(/^api\/(r2|viewer-stream)\//, '');
+      // 2026-12-17 監査 V3: ../ で /api/viewer-stream/ の外へ出さない。
+      if(/(^|\/)\.\.?(\/|$)|%2e/i.test(r2key)) { console.warn('[autoload] invalid path'); return; }
       autoUrl = '/api/viewer-stream/' + r2key;
     }
     // ?autoname=<filename> — online SaaS admin preview-capture only: when a
     // blob: URL is auto-loaded (no extension to sniff), this supplies a
     // filename so format detection still works.
     const an = location.search.match(/[?&]autoname=([^&]+)/);
-    await loadFromURL(autoUrl, an ? decodeURIComponent(an[1]) : undefined);
+    // 2026-12-17 監査 V3: autoname（形式の上書き）は blob: のときだけ。公開画像を ZIP として読ませない。
+    await loadFromURL(autoUrl, an && autoUrl.startsWith('blob:') ? decodeURIComponent(an[1]) : undefined);
+    }
   } else if(dm && DEMO_SCENE_URL){
     // 2026-09-20: デモはオンライン版と同じ扱い(保存/エクスポート不可)。この await が終わるまで
     // 後続スクリプト(430 のガード本体)は走らないので、表示側のクラスだけ先に付けておく。
